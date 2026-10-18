@@ -1,0 +1,6 @@
+D:\New folder\aas\ExileApi-Compiled-master\Plugins\Source\SkillGems\obj\Debug\SkillGems.csproj.AssemblyReference.cache
+D:\New folder\aas\ExileApi-Compiled-master\Plugins\Source\SkillGems\obj\Debug\SkillGems.GeneratedMSBuildEditorConfig.editorconfig
+D:\New folder\aas\ExileApi-Compiled-master\Plugins\Source\SkillGems\obj\Debug\SkillGems.AssemblyInfoInputs.cache
+D:\New folder\aas\ExileApi-Compiled-master\Plugins\Source\SkillGems\obj\Debug\SkillGems.AssemblyInfo.cs
+D:\New folder\aas\ExileApi-Compiled-master\Plugins\Source\SkillGems\obj\Debug\SkillGems.csproj.CoreCompileInputs.cache
+D:\New folder\aas\ExileApi-Compiled-master\Plugins\Source\SkillGems\obj\Debug\SkillGems.sourcelink.json

@@ -1,0 +1,4 @@
+D:\New folder\aas\ExileApi-Compiled-master\Plugins\Source\AltarHelper\obj\Debug\win-x64\AltarHelper.csproj.AssemblyReference.cache
+D:\New folder\aas\ExileApi-Compiled-master\Plugins\Source\AltarHelper\obj\Debug\win-x64\AltarHelper.GeneratedMSBuildEditorConfig.editorconfig
+D:\New folder\aas\ExileApi-Compiled-master\Plugins\Source\AltarHelper\obj\Debug\win-x64\AltarHelper.csproj.CoreCompileInputs.cache
+D:\New folder\aas\ExileApi-Compiled-master\Plugins\Source\AltarHelper\obj\Debug\win-x64\AltarHelper.sourcelink.json

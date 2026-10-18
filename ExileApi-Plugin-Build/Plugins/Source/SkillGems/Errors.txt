@@ -1,0 +1,3 @@
+Build failed:
+[10/18/2026 5:21:58 PM, C:\Program Files\dotnet\sdk\10.0.302\Roslyn\Microsoft.CSharp.Core.targets(97, 5)] : Fatal error.
+[10/18/2026 5:21:58 PM, C:\Program Files\dotnet\sdk\10.0.302\Roslyn\Microsoft.CSharp.Core.targets(97, 5)] : Your Windows doesn't fully support CET. Please install all available Windows updates.
