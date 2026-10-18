@@ -1,0 +1,59 @@
+
+name: Build ExileApi Plugins
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Extract project files
+        shell: pwsh
+        run: |
+          $root = "$env:RUNNER_TEMP\exapi"
+          Expand-Archive -LiteralPath "$env:GITHUB_WORKSPACE\ExileApi-Plugin-Build.zip" -DestinationPath $root -Force
+          "EXAPI_ROOT=$root" >> $env:GITHUB_ENV
+          "exapiPackage=$root" >> $env:GITHUB_ENV
+
+      - name: Build AltarHelper
+        shell: pwsh
+        run: |
+          dotnet build "$env:EXAPI_ROOT\Plugins\Source\AltarHelper\AltarHelper.csproj" -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build SkillGems
+        shell: pwsh
+        run: |
+          dotnet build "$env:EXAPI_ROOT\Plugins\Source\SkillGems\SkillGems.csproj" -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Collect DLL files
+        shell: pwsh
+        run: |
+          $out = "$env:GITHUB_WORKSPACE\plugin-dlls"
+          New-Item $out -ItemType Directory -Force | Out-Null
+
+          $altar = Get-ChildItem "$env:EXAPI_ROOT\Plugins\Temp\AltarHelper" -Filter "AltarHelper.dll" -File -ErrorAction SilentlyContinue | Select-Object -First 1
+          $skill = Get-ChildItem "$env:EXAPI_ROOT\Plugins\Source\SkillGems\bin" -Filter "SkillGems.dll" -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+
+          if (-not $altar) { throw "AltarHelper.dll not found" }
+          if (-not $skill) { throw "SkillGems.dll not found" }
+
+          Copy-Item $altar.FullName $out
+          Copy-Item $skill.FullName $out
+
+      - name: Upload compiled plugins
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExileApi-Plugin-DLLs
+          path: plugin-dlls/*.dll
