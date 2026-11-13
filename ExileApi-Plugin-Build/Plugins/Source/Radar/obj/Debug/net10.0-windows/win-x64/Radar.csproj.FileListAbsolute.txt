@@ -1,0 +1,6 @@
+D:\New folder\New folder\ExileApi-Compiled-330.3\Plugins\Source\Radar\obj\Debug\net10.0-windows\win-x64\Radar.csproj.AssemblyReference.cache
+D:\New folder\New folder\ExileApi-Compiled-330.3\Plugins\Source\Radar\obj\Debug\net10.0-windows\win-x64\Radar.GeneratedMSBuildEditorConfig.editorconfig
+D:\New folder\New folder\ExileApi-Compiled-330.3\Plugins\Source\Radar\obj\Debug\net10.0-windows\win-x64\Radar.AssemblyInfoInputs.cache
+D:\New folder\New folder\ExileApi-Compiled-330.3\Plugins\Source\Radar\obj\Debug\net10.0-windows\win-x64\Radar.AssemblyInfo.cs
+D:\New folder\New folder\ExileApi-Compiled-330.3\Plugins\Source\Radar\obj\Debug\net10.0-windows\win-x64\Radar.csproj.CoreCompileInputs.cache
+D:\New folder\New folder\ExileApi-Compiled-330.3\Plugins\Source\Radar\obj\Debug\net10.0-windows\win-x64\Radar.sourcelink.json
