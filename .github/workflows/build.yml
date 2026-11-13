@@ -22,34 +22,32 @@ jobs:
           "EXAPI_ROOT=$root" >> $env:GITHUB_ENV
           "exapiPackage=$root" >> $env:GITHUB_ENV
 
-      - name: Build AltarHelper
+      - name: Build Radar
         shell: pwsh
         run: |
-          dotnet build "$env:EXAPI_ROOT\Plugins\Source\AltarHelper\AltarHelper.csproj" -c Release
+          dotnet build "$env:EXAPI_ROOT\Plugins\Source\Radar\Radar.csproj" -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Build SkillGems
+      - name: Collect Radar files
         shell: pwsh
         run: |
-          dotnet build "$env:EXAPI_ROOT\Plugins\Source\SkillGems\SkillGems.csproj" -c Release
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Collect DLLs
-        shell: pwsh
-        run: |
-          $out = "$env:GITHUB_WORKSPACE\plugin-dlls"
+          $out = "$env:GITHUB_WORKSPACE\Radar-DLL"
           New-Item $out -ItemType Directory -Force | Out-Null
 
-          $altar = Get-ChildItem "$env:EXAPI_ROOT\Plugins\Temp\AltarHelper" -Filter "AltarHelper.dll" -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-          $skill = Get-ChildItem "$env:EXAPI_ROOT\Plugins\Source\SkillGems" -Filter "SkillGems.dll" -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          $radar = Get-ChildItem "$env:EXAPI_ROOT\Plugins\Source\Radar" -Filter "Radar.dll" -File -Recurse |
+            Where-Object { $_.FullName -match '\\bin\\Release\\' } |
+            Select-Object -First 1
 
-          if (-not $altar) { throw "AltarHelper.dll not found" }
-          if (-not $skill) { throw "SkillGems.dll not found" }
+          if (-not $radar) { throw "Radar.dll not found" }
 
-          Copy-Item $altar.FullName $out
-          Copy-Item $skill.FullName $out
+          Copy-Item $radar.FullName $out
+
+          $targets = Get-ChildItem "$env:EXAPI_ROOT\Plugins\Source\Radar" -Filter "targets.json" -File -Recurse |
+            Select-Object -First 1
+
+          if ($targets) { Copy-Item $targets.FullName $out }
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ExileApi-Plugin-DLLs
-          path: plugin-dlls/*.dll
+          name: Radar-DLL
+          path: Radar-DLL/*
