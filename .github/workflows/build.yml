@@ -1,4 +1,5 @@
-name: Build ExileApi Plugins
+
+name: Build Radar
 
 on:
   workflow_dispatch:
@@ -16,30 +17,43 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Set project root
+      - name: Set Environment
         shell: pwsh
         run: |
-          "EXAPI_ROOT=$env:GITHUB_WORKSPACE" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "exapiPackage=$env:GITHUB_WORKSPACE" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $root = "$env:GITHUB_WORKSPACE\ExileApi-Plugin-Build"
+          "EXAPI_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "exapiPackage=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Build Radar
         shell: pwsh
         run: |
-          dotnet build "Plugins\Source\Radar\Radar.csproj" -c Release
+          dotnet build "ExileApi-Plugin-Build\Plugins\Source\Radar\Radar.csproj" -c Release
 
       - name: Collect Radar files
         shell: pwsh
         run: |
+          $project = "ExileApi-Plugin-Build\Plugins\Source\Radar"
           New-Item -ItemType Directory -Force -Path "Radar-DLL"
 
-          Copy-Item "Plugins\Source\Radar\bin\Release\net10.0-windows\Radar.dll" "Radar-DLL\"
+          $dll = Get-ChildItem $project -Filter "Radar.dll" -Recurse |
+            Where-Object { $_.FullName -match '\\bin\\Release\\' } |
+            Select-Object -First 1
 
-          if (Test-Path "Plugins\Source\Radar\targets.json") {
-            Copy-Item "Plugins\Source\Radar\targets.json" "Radar-DLL\"
+          if (-not $dll) {
+            throw "Radar.dll was not found after build!"
+          }
+
+          Copy-Item $dll.FullName "Radar-DLL\"
+
+          $targets = Get-ChildItem $project -Filter "targets.json" -Recurse |
+            Select-Object -First 1
+
+          if ($targets) {
+            Copy-Item $targets.FullName "Radar-DLL\"
           }
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Radar-DLL
-          path: Radar-DLL/*
+          path: Radar-DLL
