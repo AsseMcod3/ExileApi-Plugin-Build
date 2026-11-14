@@ -1,4 +1,3 @@
-
 name: Build ExileApi Plugins
 
 on:
@@ -9,45 +8,38 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-dotnet@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
       - name: Set project root
         shell: pwsh
         run: |
-          $root = "$env:GITHUB_WORKSPACE\ExileApi-Plugin-Build"
-          "EXAPI_ROOT=$root" >> $env:GITHUB_ENV
-          "exapiPackage=$root" >> $env:GITHUB_ENV
+          "EXAPI_ROOT=$env:GITHUB_WORKSPACE" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "exapiPackage=$env:GITHUB_WORKSPACE" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Build Radar
         shell: pwsh
         run: |
-          dotnet build "$env:EXAPI_ROOT\Plugins\Source\Radar\Radar.csproj" -c Release
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build "Plugins\Source\Radar\Radar.csproj" -c Release
 
       - name: Collect Radar files
         shell: pwsh
         run: |
-          $out = "$env:GITHUB_WORKSPACE\Radar-DLL"
-          New-Item $out -ItemType Directory -Force | Out-Null
+          New-Item -ItemType Directory -Force -Path "Radar-DLL"
 
-          $radar = Get-ChildItem "$env:EXAPI_ROOT\Plugins\Source\Radar" -Filter "Radar.dll" -File -Recurse |
-            Where-Object { $_.FullName -match '\\bin\\Release\\' } |
-            Select-Object -First 1
+          Copy-Item "Plugins\Source\Radar\bin\Release\net10.0-windows\Radar.dll" "Radar-DLL\"
 
-          if (-not $radar) { throw "Radar.dll not found" }
+          if (Test-Path "Plugins\Source\Radar\targets.json") {
+            Copy-Item "Plugins\Source\Radar\targets.json" "Radar-DLL\"
+          }
 
-          Copy-Item $radar.FullName $out
-
-          $targets = Get-ChildItem "$env:EXAPI_ROOT\Plugins\Source\Radar" -Filter "targets.json" -File -Recurse |
-            Select-Object -First 1
-
-          if ($targets) { Copy-Item $targets.FullName $out }
-
-      - uses: actions/upload-artifact@v4
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
         with:
           name: Radar-DLL
           path: Radar-DLL/*
