@@ -1,5 +1,5 @@
 
-name: Build Radar
+name: Build Ninja Price
 
 on:
   workflow_dispatch:
@@ -24,36 +24,46 @@ jobs:
           "EXAPI_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
           "exapiPackage=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      - name: Build Radar
+      - name: Find Ninja Price Project
+        id: find
         shell: pwsh
         run: |
-          dotnet build "ExileApi-Plugin-Build\Plugins\Source\Radar\Radar.csproj" -c Release
+          $folder = "ExileApi-Plugin-Build\Plugins\Source\Get-Chaos-Value\Ninja Price"
 
-      - name: Collect Radar files
-        shell: pwsh
-        run: |
-          $project = "ExileApi-Plugin-Build\Plugins\Source\Radar"
-          New-Item -ItemType Directory -Force -Path "Radar-DLL"
-
-          $dll = Get-ChildItem $project -Filter "Radar.dll" -Recurse |
-            Where-Object { $_.FullName -match '\\bin\\Release\\' } |
+          $project = Get-ChildItem $folder -Filter "*.csproj" -Recurse |
             Select-Object -First 1
+
+          if (-not $project) {
+            throw "Ninja Price project file not found!"
+          }
+
+          "PROJECT_PATH=$($project.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+          Write-Host "Found project: $($project.FullName)"
+
+      - name: Build Ninja Price
+        shell: pwsh
+        run: |
+          dotnet build "$env:PROJECT_PATH" -c Release --output "$env:GITHUB_WORKSPACE\NinjaPrice-DLL"
+
+      - name: Verify Build
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "NinjaPrice-DLL")) {
+            throw "Output folder not found!"
+          }
+
+          $dll = Get-ChildItem "NinjaPrice-DLL" -Filter "*.dll"
 
           if (-not $dll) {
-            throw "Radar.dll was not found after build!"
+            throw "No DLL files found!"
           }
 
-          Copy-Item $dll.FullName "Radar-DLL\"
-
-          $targets = Get-ChildItem $project -Filter "targets.json" -Recurse |
-            Select-Object -First 1
-
-          if ($targets) {
-            Copy-Item $targets.FullName "Radar-DLL\"
-          }
+          Write-Host "Build successful!"
+          Get-ChildItem "NinjaPrice-DLL"
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Radar-DLL
-          path: Radar-DLL
+          name: Ninja-Price-DLL
+          path: NinjaPrice-DLL/
