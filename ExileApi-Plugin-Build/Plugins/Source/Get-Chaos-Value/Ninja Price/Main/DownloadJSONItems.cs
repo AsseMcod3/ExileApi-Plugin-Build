@@ -26,6 +26,7 @@ public partial class Main
     private const string DjinnCoinsUrl = "https://poe.ninja/poe1/api/economy/exchange/current/overview?league={0}&type=DjinnCoin";
     private const string AstrolabeUrl = "https://poe.ninja/poe1/api/economy/exchange/current/overview?league={0}&type=Astrolabe";
     private const string DucatUrl = "https://poe.ninja/poe1/api/economy/exchange/current/overview?league={0}&type=Ducat";
+    private const string ThreadsUrl = "https://poe.ninja/poe1/api/economy/exchange/current/overview?league={0}&type=Thread";
 
     private const string InvitationUrl = "https://poe.ninja/poe1/api/economy/stash/current/item/overview?league={0}&type=Invitation";
     private const string UniqueAccessoriesUrl = "https://poe.ninja/poe1/api/economy/stash/current/item/overview?league={0}&type=UniqueAccessory";
@@ -46,6 +47,7 @@ public partial class Main
     private const string BeastUrl = "https://poe.ninja/poe1/api/economy/stash/current/item/overview?league={0}&type=Beast";
     private const string VialUrl = "https://poe.ninja/poe1/api/economy/stash/current/item/overview?league={0}&type=Vial";
     private const string BaseTypeUrl = "https://poe.ninja/poe1/api/economy/stash/current/item/overview?league={0}&type=BaseType";
+    private const string ViscerasUrl = "https://poe.ninja/poe1/api/economy/stash/current/item/overview?league={0}&type=Viscera";
 
     private class LeagueMetadata
     {
@@ -93,6 +95,7 @@ public partial class Main
                 await LoadData<CurrencyOverviewData.RootObject>("DjinnCoinsUrl2.json", DjinnCoinsUrl, league, tryWebFirst, t => newData.DjinnCoins = t);
                 await LoadData<CurrencyOverviewData.RootObject>("Astrolabe2.json", AstrolabeUrl, league, tryWebFirst, t => newData.Astrolabe = t);
                 await LoadData<CurrencyOverviewData.RootObject>("Ducats.json", DucatUrl, league, tryWebFirst, t => newData.Ducats = t);
+                await LoadData<CurrencyOverviewData.RootObject>("Threads.json", ThreadsUrl, league, tryWebFirst, t => newData.Threads = t);
 
                 await LoadData<Invitations.RootObject>("Invitations.json", InvitationUrl, league, tryWebFirst, t => newData.Invitations = t);
                 await LoadData<Vials.RootObject>("Vials.json", VialUrl, league, tryWebFirst, t => newData.Vials = t);
@@ -113,6 +116,7 @@ public partial class Main
                 await LoadData<BlightRavagedMaps.RootObject>("BlightRavagedMaps.json", BlightRavagedMapsUrl, league, tryWebFirst, t => newData.BlightRavagedMaps = t);
                 await LoadData<ValdoMaps.RootObject>("ValdoMaps.json", ValdoMapsUrl, league, tryWebFirst, t => newData.ValdoMaps = t);
                 await LoadData<BaseTypes.RootObject>("BaseTypes.json", BaseTypeUrl, league, tryWebFirst, t => newData.BaseType = t);
+                await LoadData<Visceras.RootObject>("Visceras.json", ViscerasUrl, league, tryWebFirst, t => newData.Visceras = t);
 
                 new FileInfo(metadataPath).Directory?.Create();
                 await File.WriteAllTextAsync(metadataPath, JsonConvert.SerializeObject(new LeagueMetadata { LastLoadTime = DateTime.UtcNow }));

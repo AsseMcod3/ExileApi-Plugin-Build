@@ -255,6 +255,7 @@ public partial class Main
         ProcessTradeWindow();
         ProcessDivineFontRewards();
         DrawVillageUniqueWindow();
+        DrawSkillGemCorruptWindow();
         ShowSanctumOfferPrices();
         ProcessUltimatumPanel();
         ProcessHoveredItem();
@@ -272,9 +273,12 @@ public partial class Main
                 Settings.PriceOverlaySettings.DoNotDrawWhileAnItemIsHovered && HoveredItem != null ||
                 !layout.Enabled) return;
 
+            RectangleF? stashViewport = tabType == InventoryType.DivinationStash
+                ? StashPanel.VisibleStash?.GetChildAtIndex(0)?.GetClientRect()
+                : null;
             foreach (var customItem in ItemsToDrawList.Where(customItem => customItem.ItemType != ItemTypes.None))
             {
-                PriceBoxOverItem(customItem, null, null, null, layout);
+                PriceBoxOverItem(customItem, stashViewport, null, null, layout);
             }
         }
         else if (
@@ -396,6 +400,7 @@ public partial class Main
             case ItemTypes.Currency:
             case ItemTypes.Essence:
             case ItemTypes.Fragment:
+            case ItemTypes.Thread:
             case ItemTypes.Scarab:
             case ItemTypes.Resonator:
             case ItemTypes.Fossil:
@@ -429,6 +434,7 @@ public partial class Main
             case ItemTypes.UniqueJewel:
             case ItemTypes.UniqueMap:
             case ItemTypes.UniqueWeapon:
+            case ItemTypes.Viscera:
                 if (HoveredItem.UniqueNameCandidates.Any())
                 {
                     AddText(HoveredItem.UniqueNameCandidates.Count == 1
@@ -1054,6 +1060,117 @@ public partial class Main
         }
     }
 
+    private string _gemFilter = "";
+    private float _minGemDivinePrice = 0.5f;
+    private int _minGemListings = 10;
+
+    private void DrawSkillGemCorruptWindow()
+    {
+        if (Settings.LeagueSpecificSettings.ShowSkillGemCorruptWindow)
+        {
+            var show = true;
+            if (ImGui.Begin("Skill Gem Corruption Prices", ref show))
+            {
+                ImGui.SliderFloat("Minimum corrupted sale value", ref _minGemDivinePrice, 0, 100);
+                ImGui.SliderInt("Minimum corrupted listings", ref _minGemListings, 0, 100);
+                ImGui.InputTextWithHint("##filter", "Filter", ref _gemFilter, 200);
+                if (ImGui.BeginTable("Skill Gem Corruption Prices", 6, ImGuiTableFlags.Borders | ImGuiTableFlags.Sortable | ImGuiTableFlags.SizingFixedFit))
+                {
+                    ImGui.TableSetupColumn("Name");
+                    ImGui.TableSetupColumn("Price (uncorrupted)");
+                    ImGui.TableSetupColumn("Price (corrupted)");
+                    ImGui.TableSetupColumn("Price (corrupted failed)");
+                    ImGui.TableSetupColumn("Profit Ratio", ImGuiTableColumnFlags.DefaultSort | ImGuiTableColumnFlags.PreferSortDescending);
+                    ImGui.TableSetupColumn("Listings");
+                    ImGui.TableHeadersRow();
+
+                    // uncorrupted = highest level gem with no corruption and 20 quality
+                    // corrupted = highest level gem with corruption and 23 quality
+                    // corrupted failed = same gem level and quality as uncorrupted, but with corruption
+                    var gemGroups = (CollectedData.SkillGems.Lines ?? [])
+                        .Where(x => string.IsNullOrEmpty(_gemFilter) || x.Name.Contains(_gemFilter, StringComparison.InvariantCultureIgnoreCase))
+                        .GroupBy(x => x.Name)
+                        .Where(x => x.Any(y => y.Corrupted && (y.DivineValue ?? 0) >= _minGemDivinePrice))
+                        .ToDictionary(x => x.Key, x => x.ToList());
+                    var gems = gemGroups.Select(gemGroup =>
+                        {
+                            var uncorruptedGem = gemGroup.Value
+                                .Where(x => !x.Corrupted)
+                                .OrderByDescending(x => x.GemLevel)
+                                .ThenByDescending(x => x.GemQuality)
+                                .FirstOrDefault();
+                            var corruptedGem = gemGroup.Value
+                                .Where(x => x.Corrupted)
+                                .OrderByDescending(x => x.GemLevel)
+                                .ThenByDescending(x => x.GemQuality)
+                                .FirstOrDefault();
+                            var corruptedFailedGem = gemGroup.Value
+                                .Where(x => x.Corrupted)
+                                .FirstOrDefault(x => x.GemLevel == uncorruptedGem?.GemLevel && x.GemQuality == uncorruptedGem?.GemQuality);
+                            var uncorruptedPrice = uncorruptedGem?.DivineValue ?? 0;
+                            var corruptedPrice = corruptedGem?.DivineValue ?? 0;
+                            return (
+                                Name: gemGroup.Key,
+                                UncorruptedPrice: uncorruptedPrice,
+                                CorruptedPrice: corruptedPrice,
+                                CorruptedFailedPrice: corruptedFailedGem?.DivineValue ?? 0,
+                                Listings: corruptedGem?.ListingCount ?? 0,
+                                Ratio: uncorruptedPrice > 0 ? corruptedPrice / uncorruptedPrice : 0.0);
+                        })
+                        .Where(x => x.Listings >= _minGemListings)
+                        .ToList();
+                    var sortSpecs = ImGui.TableGetSortSpecs();
+                    if (sortSpecs.SpecsCount > 0)
+                    {
+                        object SortSelector((string Name, double UncorruptedPrice, double CorruptedPrice, double CorruptedFailedPrice, int Listings, double Ratio) x) =>
+                            sortSpecs.Specs.ColumnIndex switch
+                            {
+                                0 => x.Name,
+                                1 => x.UncorruptedPrice,
+                                2 => x.CorruptedPrice,
+                                3 => x.CorruptedFailedPrice,
+                                4 => x.Ratio,
+                                5 => x.Listings,
+                                _ => 0,
+                            };
+
+                        if (sortSpecs.Specs.SortDirection == ImGuiSortDirection.Ascending)
+                        {
+                            gems = gems.OrderBy(SortSelector).ToList();
+                        }
+                        else if (sortSpecs.Specs.SortDirection == ImGuiSortDirection.Descending)
+                        {
+                            gems = gems.OrderByDescending(SortSelector).ToList();
+                        }
+                    }
+
+                    foreach (var gem in gems)
+                    {
+                        ImGui.TableNextRow();
+                        ImGui.TableNextColumn();
+                        ImGui.TextUnformatted(gem.Name);
+                        ImGui.TableNextColumn();
+                        ImGui.TextUnformatted($"{gem.UncorruptedPrice:0.##}");
+                        ImGui.TableNextColumn();
+                        ImGui.TextUnformatted($"{gem.CorruptedPrice:0.##}");
+                        ImGui.TableNextColumn();
+                        ImGui.TextUnformatted($"{gem.CorruptedFailedPrice:0.##}");
+                        ImGui.TableNextColumn();
+                        ImGui.TextUnformatted($"{gem.Ratio:0.##}");
+                        ImGui.TableNextColumn();
+                        ImGui.TextUnformatted($"{gem.Listings}");
+                    }
+
+                    ImGui.EndTable();
+                }
+
+                ImGui.End();
+            }
+
+            Settings.LeagueSpecificSettings.ShowSkillGemCorruptWindow.Value = show;
+        }
+    }
+
     private static readonly Regex SanctumOfferParse = new(
         @"(Receive)\s((?'currencysize'(\d+))x(?'currencyname'.*))\s(right now|at the end of the next Floor|at the end of the Floor|on completing the Sanctum)$",
         RegexOptions.Compiled);
@@ -1123,10 +1240,24 @@ public partial class Main
     private void ProcessItemsOnGround()
     {
         if (!Settings.GroundItemSettings.PriceItemsOnGround && !Settings.UniqueIdentificationSettings.ShowRealUniqueNameOnGround && !Settings.GroundItemSettings.PriceHeistRewards) return;
+        if (GameController.IngameState.IngameUi.FullscreenPanels.Any(x => x.IsVisible)) return;
         //this window allows us to change the size of the text we draw to the background list
         //yeah, it's weird
         ImGui.Begin("lmao",
             ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav);
+        // finally so a throw while drawing can't skip End() - that left imgui asserting Missing End() on "lmao"
+        try
+        {
+            DrawGroundItems();
+        }
+        finally
+        {
+            ImGui.End();
+        }
+    }
+
+    private void DrawGroundItems()
+    {
         var drawList = ImGui.GetBackgroundDrawList();
         var tooltipRect = HoveredItem?.Element.AsObject<HoverItemIcon>()?.Tooltip?.GetClientRect() ?? new RectangleF(0, 0, 0, 0);
         var leftPanelRect = GameController.IngameState.IngameUi.OpenLeftPanel.Address != 0
@@ -1216,8 +1347,10 @@ public partial class Main
                                 ImGui.PushFont(null, ImGui.GetStyle().FontSizeBase * scale);
                                 var newTextSize = ImGui.CalcTextSize(text);
                                 var textPosition = box.Center.ToVector2Num() - newTextSize / 2;
-                                var rectPosition = new Vector2(textPosition.X, box.Top + 1);
-                                drawList.AddRectFilled(rectPosition, rectPosition + new Vector2(newTextSize.X, box.Height - 2), backgroundColor.ToImgui());
+                                var (backgroundLeft, backgroundRight) = Settings.UniqueIdentificationSettings.BackgroundCoversWholeLabel
+                                    ? (box.Left + 1, box.Right - 1)
+                                    : (textPosition.X, textPosition.X + newTextSize.X);
+                                drawList.AddRectFilled(new Vector2(backgroundLeft, box.Top + 1), new Vector2(backgroundRight, box.Bottom - 1), backgroundColor.ToImgui());
                                 drawList.AddText(textPosition, textColor.ToImgui(), text);
                                 ImGui.PopFont();
                             }
@@ -1278,8 +1411,6 @@ public partial class Main
             }
                 
         }
-        
-        ImGui.End();
     }
 
     private void ProcessUltimatumPanel()

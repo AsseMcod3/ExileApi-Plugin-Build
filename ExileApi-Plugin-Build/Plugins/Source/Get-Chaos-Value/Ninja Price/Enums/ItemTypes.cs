@@ -37,4 +37,6 @@ public enum ItemTypes
     Astrolabe,
     BaseType,
     Ducat,
+    Thread,
+    Viscera,
 }

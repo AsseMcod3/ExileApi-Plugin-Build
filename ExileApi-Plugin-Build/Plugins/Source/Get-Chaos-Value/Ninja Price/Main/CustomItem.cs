@@ -51,14 +51,16 @@ public class CustomItem
     public string GemName;
     public readonly ItemRarity Rarity;
     public readonly int Sockets;
-    public readonly List<string> UniqueNameCandidates;
+    // init here so a throw in the entity ctor (swallowed by its catch) can't leave these null - ground render then threw between ImGui Begin/End
+    public readonly List<string> UniqueNameCandidates = [];
     public ItemTypes ItemType;
     public ClusterJewelData ClusterJewelData;
     public readonly List<string> EnchantedStats;
     public readonly string CapturedMonsterName;
-    public HashSet<string> FoulbornMods;
+    public HashSet<string> FoulbornMods = [];
     public readonly string GrantedPassiveName;
     public readonly int WombgiftLevel;
+    public readonly List<(string Translation, List<int> Values)> ImplicitModsData = [];
 
     public readonly uint EntityId;
     public MapData MapInfo { get; set; } =  new MapData();
@@ -108,6 +110,7 @@ public class CustomItem
         ClassName = "";
         BaseName = "";
         UniqueNameCandidates = [];
+        FoulbornMods = [];
     }
 
     public CustomItem(Entity itemEntity, Element element)
@@ -197,6 +200,8 @@ public class CustomItem
                 }
 
                 FoulbornMods = mods.ExplicitMods.Where(x => x.RawName.StartsWith("MutatedUnique", StringComparison.Ordinal)).Select(x => x.Translation).ToHashSet();
+
+                ImplicitModsData.AddRange(mods.ImplicitMods.Select(x => (x.Translation, x.Values)));
 
                 if (UniqueName == "Forbidden Flesh" ||
                     UniqueName == "Forbidden Flame")
@@ -322,6 +327,14 @@ public class CustomItem
                 Path.EndsWith("AllflamePack", StringComparison.Ordinal))
         {
             ItemType = ItemTypes.AllflameEmber;
+        }
+        else if (Path.StartsWith("Metadata/Items/Threads/", StringComparison.Ordinal))
+        {
+            ItemType = ItemTypes.Thread;
+        }
+        else if (Path.StartsWith("Metadata/Items/Viscera/", StringComparison.Ordinal))
+        {
+            ItemType = ItemTypes.Viscera;
         }
         else if (BaseName == "Imprinted Bestiary Orb")
         {
