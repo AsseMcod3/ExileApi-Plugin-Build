@@ -1,5 +1,5 @@
 
-name: Build Ninja Price
+name: Build Get-Chaos-Value
 
 on:
   workflow_dispatch:
@@ -25,45 +25,46 @@ jobs:
           "exapiPackage=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Find Ninja Price Project
-        id: find
         shell: pwsh
         run: |
-          $folder = "ExileApi-Plugin-Build\Plugins\Source\Get-Chaos-Value\Ninja Price"
+          $folder = "ExileApi-Plugin-Build\Plugins\Source\Get-Chaos-Value"
 
-          $project = Get-ChildItem $folder -Filter "*.csproj" -Recurse |
-            Select-Object -First 1
+          $projects = @(Get-ChildItem $folder -Filter "*.csproj" -Recurse)
 
-          if (-not $project) {
-            throw "Ninja Price project file not found!"
+          if ($projects.Count -eq 0) {
+            throw "No CSProj found in Get-Chaos-Value!"
           }
+
+          if ($projects.Count -gt 1) {
+            $projects | ForEach-Object { Write-Host $_.FullName }
+            throw "Multiple projects found. Select the correct project."
+          }
+
+          $project = $projects[0]
 
           "PROJECT_PATH=$($project.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-          Write-Host "Found project: $($project.FullName)"
+          Write-Host "Project found: $($project.FullName)"
 
-      - name: Build Ninja Price
+      - name: Build Get-Chaos-Value
         shell: pwsh
         run: |
-          dotnet build "$env:PROJECT_PATH" -c Release --output "$env:GITHUB_WORKSPACE\NinjaPrice-DLL"
+          dotnet build "$env:PROJECT_PATH" -c Release --output "$env:GITHUB_WORKSPACE\Get-Chaos-Value-DLL"
 
       - name: Verify Build
         shell: pwsh
         run: |
-          if (-not (Test-Path "NinjaPrice-DLL")) {
-            throw "Output folder not found!"
-          }
-
-          $dll = Get-ChildItem "NinjaPrice-DLL" -Filter "*.dll"
+          $dll = Get-ChildItem "Get-Chaos-Value-DLL" -Filter "*.dll"
 
           if (-not $dll) {
-            throw "No DLL files found!"
+            throw "Build failed: No DLL files found!"
           }
 
           Write-Host "Build successful!"
-          Get-ChildItem "NinjaPrice-DLL"
+          Get-ChildItem "Get-Chaos-Value-DLL"
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Ninja-Price-DLL
-          path: NinjaPrice-DLL/
+          name: Get-Chaos-Value-DLL
+          path: Get-Chaos-Value-DLL/
