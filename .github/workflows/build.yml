@@ -1,5 +1,5 @@
 
-name: Build Get-Chaos-Value
+name: Build EssenceCorruptionHelper
 
 on:
   workflow_dispatch:
@@ -12,59 +12,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
 
-      - name: Set Environment
-        shell: pwsh
-        run: |
-          $root = "$env:GITHUB_WORKSPACE\ExileApi-Plugin-Build"
-          "EXAPI_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "exapiPackage=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Build
+        run: msbuild "ExileApi-Plugin-Build/Plugins/Source/EssenceCorruptionHelper/EssenceCorruptionHelper.csproj" /p:Configuration=Release
 
-      - name: Find Ninja Price Project
-        shell: pwsh
-        run: |
-          $folder = "ExileApi-Plugin-Build\Plugins\Source\Get-Chaos-Value"
-
-          $projects = @(Get-ChildItem $folder -Filter "*.csproj" -Recurse)
-
-          if ($projects.Count -eq 0) {
-            throw "No CSProj found in Get-Chaos-Value!"
-          }
-
-          if ($projects.Count -gt 1) {
-            $projects | ForEach-Object { Write-Host $_.FullName }
-            throw "Multiple projects found. Select the correct project."
-          }
-
-          $project = $projects[0]
-
-          "PROJECT_PATH=$($project.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
-
-          Write-Host "Project found: $($project.FullName)"
-
-      - name: Build Get-Chaos-Value
-        shell: pwsh
-        run: |
-          dotnet build "$env:PROJECT_PATH" -c Release --output "$env:GITHUB_WORKSPACE\Get-Chaos-Value-DLL"
-
-      - name: Verify Build
-        shell: pwsh
-        run: |
-          $dll = Get-ChildItem "Get-Chaos-Value-DLL" -Filter "*.dll"
-
-          if (-not $dll) {
-            throw "Build failed: No DLL files found!"
-          }
-
-          Write-Host "Build successful!"
-          Get-ChildItem "Get-Chaos-Value-DLL"
-
-      - name: Upload Artifact
+      - name: Upload DLL
         uses: actions/upload-artifact@v4
         with:
-          name: Get-Chaos-Value-DLL
-          path: Get-Chaos-Value-DLL/
+          name: EssenceCorruptionHelper
+          path: ExileApi-Plugin-Build/Plugins/Source/EssenceCorruptionHelper/bin/Release/**/*.dll
