@@ -12,14 +12,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup MSBuild
-        uses: microsoft/setup-msbuild@v2
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 6.0.x
+
+      - name: Restore
+        run: dotnet restore "ExileApi-Plugin-Build/Plugins/Source/EssenceCorruptionHelper/EssenceCorruptionHelper.csproj"
 
       - name: Build
-        run: msbuild "ExileApi-Plugin-Build/Plugins/Source/EssenceCorruptionHelper/EssenceCorruptionHelper.csproj" /p:Configuration=Release
+        run: dotnet build "ExileApi-Plugin-Build/Plugins/Source/EssenceCorruptionHelper/EssenceCorruptionHelper.csproj" --configuration Release --no-restore
 
       - name: Upload DLL
         uses: actions/upload-artifact@v4
         with:
           name: EssenceCorruptionHelper
-          path: ExileApi-Plugin-Build/Plugins/Source/EssenceCorruptionHelper/bin/Release/**/*.dll
+          path: ExileApi-Plugin-Build/Plugins/Source/EssenceCorruptionHelper/bin/Release/net6.0/*.dll
