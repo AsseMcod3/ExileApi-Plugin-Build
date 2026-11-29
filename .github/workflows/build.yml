@@ -25,85 +25,44 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Build AltarHelper
+      - name: Compile AltarHelper
         shell: pwsh
         run: |
           $repo = Join-Path $env:GITHUB_WORKSPACE "ExileApi-Plugin-Build"
           $projectDir = Join-Path $repo "Plugins/Source/AltarHelper"
+          $project = Join-Path $projectDir "AltarHelper.csproj"
 
-          if (!(Test-Path $repo)) {
-              throw "Repository folder not found: $repo"
-          }
-
-          if (!(Test-Path $projectDir)) {
-              throw "AltarHelper folder not found: $projectDir"
+          if (!(Test-Path $project)) {
+              throw "Project not found: $project"
           }
 
           $env:exapiPackage = $repo
 
-          $project = Get-ChildItem $projectDir -Filter "*.csproj" -Recurse |
-              Select-Object -First 1
-
-          if (!$project) {
-              throw "AltarHelper csproj not found"
-          }
-
-          Write-Host "Project: $($project.FullName)"
-          Write-Host "Repository DLL folder: $repo"
-
-          dotnet build $project.FullName `
+          dotnet build $project `
               --configuration Release `
               --verbosity normal `
               "-p:exapiPackage=$repo"
 
           if ($LASTEXITCODE -ne 0) {
-              throw "AltarHelper compilation failed"
+              throw "Compilation failed"
           }
 
-      - name: Locate compiled DLL
+      - name: Collect DLL
         shell: pwsh
         run: |
-          $repo = Join-Path $env:GITHUB_WORKSPACE "ExileApi-Plugin-Build"
-          $projectDir = Join-Path $repo "Plugins/Source/AltarHelper"
+          $projectDir = Join-Path $env:GITHUB_WORKSPACE "ExileApi-Plugin-Build/Plugins/Source/AltarHelper"
 
-          Write-Host "Searching for compiled DLL files..."
+          $dll = Join-Path $projectDir "obj/Release/AltarHelper.dll"
 
-          $dlls = Get-ChildItem $projectDir -Filter "*.dll" -Recurse |
-              Where-Object {
-                  $_.FullName -match '[\\/]bin[\\/]' -and
-                  $_.FullName -match '[\\/]Release[\\/]'
-              }
-
-          if (!$dlls) {
-              Write-Host "No DLL found in Release. Listing project files:"
-              Get-ChildItem $projectDir -Recurse -File |
-                  Select-Object -ExpandProperty FullName
-              throw "Compiled DLL not found"
-          }
-
-          $dlls | ForEach-Object {
-              Write-Host "FOUND DLL: $($_.FullName)"
-          }
-
-          $dll = $dlls |
-              Where-Object {
-                  $_.Name -notin @(
-                      "ExileCore.dll",
-                      "GameOffsets.dll",
-                      "Hexa.NET.ImGui.dll"
-                  )
-              } |
-              Select-Object -First 1
-
-          if (!$dll) {
-              throw "Plugin DLL could not be identified"
+          if (!(Test-Path $dll)) {
+              throw "DLL not found: $dll"
           }
 
           New-Item -ItemType Directory -Force -Path artifact | Out-Null
 
-          Copy-Item $dll.FullName "artifact/AltarHelper.dll" -Force
+          Copy-Item $dll "artifact/AltarHelper.dll" -Force
 
-          Write-Host "Artifact ready: artifact/AltarHelper.dll"
+          Write-Host "DLL collected successfully."
 
       - name: Upload AltarHelper
         uses: actions/upload-artifact@v4
