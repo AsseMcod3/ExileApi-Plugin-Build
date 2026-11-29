@@ -273,12 +273,18 @@ public partial class Main
                 Settings.PriceOverlaySettings.DoNotDrawWhileAnItemIsHovered && HoveredItem != null ||
                 !layout.Enabled) return;
 
-            RectangleF? stashViewport = tabType == InventoryType.DivinationStash
+            var isDivinationTab = tabType == InventoryType.DivinationStash;
+            RectangleF? stashViewport = isDivinationTab
                 ? StashPanel.VisibleStash?.GetChildAtIndex(0)?.GetClientRect()
                 : null;
             foreach (var customItem in ItemsToDrawList.Where(customItem => customItem.ItemType != ItemTypes.None))
             {
-                PriceBoxOverItem(customItem, stashViewport, null, null, layout);
+                // Each div card sits in a square cell that's wider than the card, so put its price on
+                // the card picture, which is the cell's first child.
+                var itemBox = isDivinationTab && customItem.Element.GetChildAtIndex(0) is { IsVisible: true } card
+                    ? card.GetClientRect()
+                    : (RectangleF?)null;
+                PriceBoxOverItem(customItem, stashViewport, null, null, layout, itemBox);
             }
         }
         else if (
@@ -468,6 +474,7 @@ public partial class Main
             case ItemTypes.ClusterJewel:
             case ItemTypes.InscribedUltimatum:
             case ItemTypes.Beast:
+            case ItemTypes.Corpse:
                 if (priceInDivines >= 0.1)
                     AddText($"\nDivine: {priceInDivinesText}d");
 
@@ -748,7 +755,7 @@ public partial class Main
         return (Settings.VisualPriceSettings.FontColor, Settings.VisualPriceSettings.BackgroundColor);
     }
 
-    private void PriceBoxOverItem(CustomItem item, RectangleF? containerBox, Color? textColor = null, Color? backgroundColor = null, StashPriceOverlayLayout layout = null)
+    private void PriceBoxOverItem(CustomItem item, RectangleF? containerBox, Color? textColor = null, Color? backgroundColor = null, StashPriceOverlayLayout layout = null, RectangleF? itemBox = null)
     {
         var itemValue = item.PriceData.MinChaosValue;
 
@@ -756,7 +763,7 @@ public partial class Main
 
         layout ??= new StashPriceOverlayLayout();
 
-        var box = item.Element.GetClientRect();
+        var box = itemBox ?? item.Element.GetClientRect();
         var h = Math.Abs(Settings.PriceOverlaySettings.BoxHeight.Value);
 
         const float gap = 2f;
@@ -772,7 +779,7 @@ public partial class Main
         var drawBox = new RectangleF(box.X, barTopY, box.Width, h);
 
         (containerBox ?? default).Contains(ref drawBox, out var contains);
-        if (containerBox != null && !contains || drawBox.Intersects(HoveredItem?.Element?.Tooltip?.GetClientRectCache ?? default)) return;
+        if (containerBox != null && !contains || (HoveredItemTooltipRect?.Intersects(drawBox) ?? false)) return;
         var overlayColors = GetOverlayColors(item.PriceData.MinChaosValue);
         Graphics.DrawBox(drawBox, backgroundColor ?? overlayColors.BackgroundColor);
         var textPosition = new Vector2(drawBox.Center.X, drawBox.Center.Y - ImGui.GetTextLineHeight() / 2);
@@ -1344,6 +1351,13 @@ public partial class Main
 
                             void DrawOnItemLabel(float scale, string text, Color backgroundColor, Color textColor)
                             {
+                                // A label whose rect reads empty or as garbage (zero height while the game changes it) gives a
+                                // negative or non-finite scale, and ImGui aborts the whole HUD on a negative font size.
+                                if (!(scale > 0) || !float.IsFinite(scale))
+                                {
+                                    return;
+                                }
+
                                 ImGui.PushFont(null, ImGui.GetStyle().FontSizeBase * scale);
                                 var newTextSize = ImGui.CalcTextSize(text);
                                 var textPosition = box.Center.ToVector2Num() - newTextSize / 2;

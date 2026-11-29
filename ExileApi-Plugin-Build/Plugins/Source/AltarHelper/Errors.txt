@@ -1,3 +1,2 @@
 Build failed:
-[10/18/2026 5:21:36 PM, C:\Program Files\dotnet\sdk\10.0.302\Roslyn\Microsoft.CSharp.Core.targets(97, 5)] : Fatal error.
-[10/18/2026 5:21:36 PM, C:\Program Files\dotnet\sdk\10.0.302\Roslyn\Microsoft.CSharp.Core.targets(97, 5)] : Your Windows doesn't fully support CET. Please install all available Windows updates.
+[17/01/2024 07:32:31, CSC(0, 0)] CS2012: Não é possível abrir "C:\Users\bruno\OneDrive\Área de Trabalho\Exile\PoEHelper\Plugins\Source\AltarHelper\obj\Debug\win-x64\AltarHelper.dll" para escrever -- "The process cannot access the file 'C:\Users\bruno\OneDrive\Área de Trabalho\Exile\PoEHelper\Plugins\Source\AltarHelper\obj\Debug\win-x64\AltarHelper.dll' because it is being used by another process."
