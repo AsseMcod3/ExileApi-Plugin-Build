@@ -1,12 +1,22 @@
-
-name: Build EssenceCorruptionHelper
+name: Build Plugins
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: windows-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - AltarHelper
+          - Radar
+          - Get-Chaos-Value
 
     steps:
       - name: Checkout
@@ -17,16 +27,23 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Restore
-        run: dotnet restore "ExileApi-Plugin-Build/Plugins/Source/EssenceCorruptionHelper/EssenceCorruptionHelper.csproj"
-
       - name: Build
-        run: dotnet build "ExileApi-Plugin-Build/Plugins/Source/EssenceCorruptionHelper/EssenceCorruptionHelper.csproj" -c Release --no-restore
+        shell: pwsh
+        run: |
+          $project = Get-ChildItem `
+            "ExileApi-Plugin-Build/Plugins/Source/${{ matrix.project }}" `
+            -Filter *.csproj `
+            -Recurse |
+            Select-Object -First 1
 
-      - name: Upload Artifact
+          if (!$project) {
+            throw "No csproj found"
+          }
+
+          dotnet build $project.FullName -c Release
+
+      - name: Upload Build Output
         uses: actions/upload-artifact@v4
         with:
-          name: EssenceCorruptionHelper
-          path: |
-            ExileApi-Plugin-Build/Plugins/Source/EssenceCorruptionHelper/bin/Release/net10.0-windows/EssenceCorruptionHelper.dll
-            ExileApi-Plugin-Build/Plugins/Source/EssenceCorruptionHelper/bin/Release/net10.0-windows/corruption.png
+          name: ${{ matrix.project }}-Build
+          path: ExileApi-Plugin-Build/Plugins/Source/${{ matrix.project }}/**/bin/Release/**/*.dll
