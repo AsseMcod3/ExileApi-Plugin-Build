@@ -1,84 +1,113 @@
 
-name: Build Plugins
+name: Build Plugins Separately
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
+      - master
 
 permissions:
   contents: read
 
 jobs:
   build:
+    name: Build ${{ matrix.plugin }}
     runs-on: windows-latest
 
     strategy:
       fail-fast: false
       matrix:
-        project:
-          - AltarHelper
-          - Radar
-          - Get-Chaos-Value
+        include:
+          - plugin: AltarHelper
+            path: Plugins/Source/AltarHelper
+
+          - plugin: Radar
+            path: Plugins/Source/Radar
+
+          - plugin: Get-Chaos-Value
+            path: Plugins/Source/Get-Chaos-Value
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: '10.0.x'
 
-      - name: Build Plugin
+      - name: Locate project and build
         shell: pwsh
+        env:
+          PLUGIN_PATH: ${{ matrix.path }}
         run: |
           $repo = Join-Path $env:GITHUB_WORKSPACE "ExileApi-Plugin-Build"
-          $source = Join-Path $repo "Plugins/Source"
-          $projectDir = Join-Path $source "${{ matrix.project }}"
 
-          $dllDir = $repo
-
-          $dlls = @(
-            "ExileCore.dll",
-            "GameOffsets.dll",
-            "Hexa.NET.ImGui.dll"
-          )
-
-          foreach ($dll in $dlls) {
-            $path = Join-Path $dllDir $dll
-            if (!(Test-Path $path)) {
-              throw "Missing dependency: $path"
-            }
+          if (!(Test-Path $repo)) {
+              throw "Repository folder not found: $repo"
           }
 
-          $projects = Get-ChildItem $projectDir -Filter *.csproj -Recurse
+          # Make repository DLL references available to MSBuild
+          $env:exapiPackage = $repo
 
-          if (!$projects) {
-            throw "No project files found in $projectDir"
+          $projectDir = Join-Path $repo $env:PLUGIN_PATH
+
+          if (!(Test-Path $projectDir)) {
+              throw "Plugin folder not found: $projectDir"
           }
 
-          foreach ($project in $projects) {
-            Write-Host "Building $($project.Name)"
+          $project = Get-ChildItem $projectDir -Filter "*.csproj" -Recurse |
+              Select-Object -First 1
 
-            $searchPaths = "{HintPathFromItem};{TargetFrameworkDirectory};{RawFileName};$dllDir"
+          if (!$project) {
+              throw "No csproj found in $projectDir"
+          }
 
-            dotnet build $project.FullName `
+          Write-Host "Building: $($project.FullName)"
+          Write-Host "exapiPackage: $env:exapiPackage"
+
+          [xml]$csproj = Get-Content $project.FullName
+          $assemblyNode = $csproj.SelectSingleNode("//AssemblyName")
+
+          if ($assemblyNode -and $assemblyNode.InnerText.Trim()) {
+              $assemblyName = $assemblyNode.InnerText.Trim()
+          }
+          else {
+              $assemblyName = [System.IO.Path]::GetFileNameWithoutExtension($project.Name)
+          }
+
+          Write-Host "Expected assembly: $assemblyName.dll"
+
+          dotnet build $project.FullName `
               --configuration Release `
-              "-p:AssemblySearchPaths=$searchPaths"
+              --verbosity normal `
+              "-p:exapiPackage=$repo"
 
-            if ($LASTEXITCODE -ne 0) {
-              throw "Build failed: $($project.Name)"
-            }
+          if ($LASTEXITCODE -ne 0) {
+              throw "Build failed for ${{ matrix.plugin }}"
           }
 
-      - name: Upload Artifacts
-        uses: actions/upload-artifact@v6
-        if: always()
+          $dll = Get-ChildItem $projectDir -Filter "$assemblyName.dll" -Recurse |
+              Where-Object { $_.FullName -match '[\\/]bin[\\/]Release[\\/]' } |
+              Select-Object -First 1
+
+          if (!$dll) {
+              throw "Compiled DLL not found: $assemblyName.dll"
+          }
+
+          $outputDir = Join-Path $env:GITHUB_WORKSPACE "artifact"
+          New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
+
+          Copy-Item $dll.FullName (Join-Path $outputDir $dll.Name) -Force
+
+          Write-Host "DLL ready: $($dll.FullName)"
+          Write-Host "Artifact file: $outputDir\$($dll.Name)"
+
+      - name: Upload plugin DLL
+        uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.project }}-Build
-          path: |
-            ExileApi-Plugin-Build/Plugins/Source/${{ matrix.project }}/**/bin/Release/**/*.dll
-          if-no-files-found: warn
-          retention-days: 14
+          name: ${{ matrix.plugin }}
+          path: artifact/*.dll
+          if-no-files-found: error
