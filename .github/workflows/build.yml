@@ -25,27 +25,26 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Build
+      - name: Compile Beasts
         shell: pwsh
         run: |
           $repo = Join-Path $env:GITHUB_WORKSPACE "ExileApi-Plugin-Build"
           $projectDir = Join-Path $repo "Plugins/Source/Beasts"
+          $project = Join-Path $projectDir "Beasts.csproj"
 
-          if (!(Test-Path $projectDir)) {
-              throw "Project folder not found: $projectDir"
+          if (!(Test-Path $project)) {
+              throw "Project not found: $project"
           }
 
-          $project = Get-ChildItem $projectDir -Filter "*.csproj" -Recurse |
-              Select-Object -First 1
+          $env:exapiPackage = $repo
 
-          if (!$project) {
-              throw "No csproj found"
-          }
-
-          dotnet build $project.FullName --configuration Release --verbosity normal
+          dotnet build $project `
+              --configuration Release `
+              --verbosity normal `
+              "-p:exapiPackage=$repo"
 
           if ($LASTEXITCODE -ne 0) {
-              throw "Build failed"
+              throw "Compilation failed"
           }
 
       - name: Collect DLL
@@ -53,17 +52,17 @@ jobs:
         run: |
           $projectDir = Join-Path $env:GITHUB_WORKSPACE "ExileApi-Plugin-Build/Plugins/Source/Beasts"
 
-          $dlls = Get-ChildItem $projectDir -Filter "*.dll" -Recurse |
-              Where-Object { $_.FullName -match '[\\/]obj[\\/]Release[\\/]' }
+          $dll = Join-Path $projectDir "obj/Release/Beasts.dll"
 
-          if (!$dlls) {
-              throw "Compiled DLL not found"
+          if (!(Test-Path $dll)) {
+              throw "DLL not found: $dll"
           }
 
-          $dll = $dlls | Select-Object -First 1
-
           New-Item -ItemType Directory -Force -Path artifact | Out-Null
-          Copy-Item $dll.FullName "artifact/Beasts.dll" -Force
+
+          Copy-Item $dll "artifact/Beasts.dll" -Force
+
+          Write-Host "DLL collected successfully."
 
       - name: Upload Beasts
         uses: actions/upload-artifact@v4
