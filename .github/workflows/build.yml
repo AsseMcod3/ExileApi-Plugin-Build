@@ -1,11 +1,14 @@
 
-name: Build Robrun
+name: Build Robrun DLL
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
+    paths:
+      - 'robrun/**'
+      - '.github/workflows/robrun.yml'
 
 permissions:
   contents: read
@@ -15,17 +18,23 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Compile
+      - name: Download Dear ImGui
         shell: cmd
         run: |
-          call robrun\build.bat
+          git clone --depth 1 https://github.com/ocornut/imgui.git VolsnapFn/overlay/imgui
+
+      - name: Build Robrun
+        shell: cmd
+        working-directory: robrun
+        run: |
+          call build.bat
 
       - name: Upload DLL
         uses: actions/upload-artifact@v4
         with:
-          name: robrun
+          name: robrun-dll
           path: builds/robrun.dll
           if-no-files-found: error
