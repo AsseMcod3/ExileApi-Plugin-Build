@@ -1,204 +1,31 @@
 
-name: Compile All ExileApi Plugins
+name: Build Robrun
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
-      - master
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Build All Plugins
     runs-on: windows-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup .NET 10
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Locate Plugins and Build All
-        id: build
-        shell: pwsh
+      - name: Compile
+        shell: cmd
         run: |
-          $ErrorActionPreference = "Stop"
+          call robrun\build.bat
 
-          $workspace = $env:GITHUB_WORKSPACE
-          $output = Join-Path $workspace "plugin-dlls"
-
-          New-Item -ItemType Directory -Force -Path $output | Out-Null
-
-          # Find ExileApi package root
-          $coreFiles = Get-ChildItem $workspace -Filter "ExileCore.dll" -File -Recurse
-
-          $packageRoot = $null
-
-          foreach ($file in $coreFiles) {
-              $gameOffsets = Join-Path $file.DirectoryName "GameOffsets.dll"
-
-              if (Test-Path $gameOffsets) {
-                  $packageRoot = $file.DirectoryName
-                  break
-              }
-          }
-
-          if (!$packageRoot) {
-              throw "ExileCore.dll and GameOffsets.dll not found!"
-          }
-
-          Write-Host "Package root: $packageRoot"
-
-          $env:exapiPackage = $packageRoot
-
-          # Find Plugins/Source
-          $sourceDirs = Get-ChildItem $workspace -Directory -Recurse |
-              Where-Object {
-                  $_.Name -eq "Source" -and
-                  $_.Parent.Name -eq "Plugins"
-              }
-
-          if (!$sourceDirs) {
-              throw "Plugins/Source directory not found!"
-          }
-
-          $source = $sourceDirs[0].FullName
-
-          Write-Host "Source directory: $source"
-
-          # Discover all projects
-          $projects = Get-ChildItem $source -Filter "*.csproj" -File -Recurse
-
-          if (!$projects) {
-              throw "No csproj projects found!"
-          }
-
-          Write-Host "Found $($projects.Count) projects"
-
-          $success = 0
-          $failed = 0
-          $failureList = @()
-
-          foreach ($project in $projects) {
-
-              $pluginName = $project.BaseName
-
-              Write-Host ""
-              Write-Host "========================================"
-              Write-Host "Building: $pluginName"
-              Write-Host "========================================"
-
-              # Read AssemblyName if defined
-              [xml]$xml = Get-Content $project.FullName
-
-              $assemblyName = $pluginName
-
-              $assemblyNode = $xml.SelectSingleNode(
-                  "//*[local-name()='AssemblyName']"
-              )
-
-              if ($assemblyNode -and $assemblyNode.InnerText.Trim()) {
-                  $assemblyName = $assemblyNode.InnerText.Trim()
-              }
-
-              Push-Location $project.DirectoryName
-
-              try {
-
-                  dotnet build $project.FullName `
-                      --configuration Release `
-                      "-p:exapiPackage=$packageRoot"
-
-                  if ($LASTEXITCODE -ne 0) {
-                      throw "Compilation failed with exit code $LASTEXITCODE"
-                  }
-
-                  # Find compiled DLL
-                  $dll = Get-ChildItem $project.DirectoryName `
-                      -Filter "$assemblyName.dll" `
-                      -File -Recurse |
-                      Where-Object {
-                          $_.FullName -match '[\\/](obj|bin)[\\/]Release[\\/]' -and
-                          $_.FullName -notmatch '[\\/]ref[\\/]' -and
-                          $_.FullName -notmatch '[\\/]refint[\\/]'
-                      } |
-                      Select-Object -First 1
-
-                  if (!$dll) {
-                      throw "Compiled DLL not found: $assemblyName.dll"
-                  }
-
-                  Copy-Item $dll.FullName `
-                      (Join-Path $output "$assemblyName.dll") -Force
-
-                  Write-Host "SUCCESS: $assemblyName.dll"
-
-                  $success++
-
-              }
-              catch {
-
-                  Write-Host "FAILED: $pluginName"
-                  Write-Host $_.Exception.Message
-
-                  $failed++
-                  $failureList += $pluginName
-
-              }
-              finally {
-                  Pop-Location
-              }
-          }
-
-          Write-Host ""
-          Write-Host "========================================"
-          Write-Host "BUILD SUMMARY"
-          Write-Host "========================================"
-          Write-Host "Successful: $success"
-          Write-Host "Failed: $failed"
-
-          "success=$success" | Out-File $env:GITHUB_OUTPUT -Append
-          "failed=$failed" | Out-File $env:GITHUB_OUTPUT -Append
-
-          if ($failureList.Count -gt 0) {
-              "failed_plugins=$($failureList -join ', ')" |
-                  Out-File $env:GITHUB_OUTPUT -Append
-          }
-
-          if ($success -eq 0) {
-              throw "No plugins were compiled successfully!"
-          }
-
-      - name: Upload All Plugin DLLs
-        if: always()
+      - name: Upload DLL
         uses: actions/upload-artifact@v4
         with:
-          name: ExileApi-Plugin-DLLs
-          path: plugin-dlls/*.dll
-          if-no-files-found: warn
-          retention-days: 30
-
-      - name: Final Build Status
-        if: always()
-        shell: pwsh
-        run: |
-          $failed = "${{ steps.build.outputs.failed }}"
-
-          if ("${{ steps.build.outcome }}" -ne "success") {
-              throw "Build process encountered a fatal error."
-          }
-
-          if ($failed -and [int]$failed -gt 0) {
-              Write-Host "Some plugins failed to compile."
-              Write-Host "${{ steps.build.outputs.failed_plugins }}"
-              exit 1
-          }
-
-          Write-Host "All plugins compiled successfully!"
+          name: robrun
+          path: builds/robrun.dll
+          if-no-files-found: error
