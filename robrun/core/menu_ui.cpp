@@ -691,7 +691,7 @@ namespace rr {
             ImGui::PushStyleVar( ImGuiStyleVar_ChildRounding, 10.0f );
             ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 16.0f, 14.0f ) );
             bool open = ImGui::BeginChild( id, ImVec2( 0.0f, h ), true,
-                ImGuiWindowFlags_AlwaysUseWindowPadding | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse );
+                ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse );
             ImGui::PopStyleVar( 2 );
             ImGui::PopStyleColor( 2 );
 
