@@ -1,31 +1,49 @@
-
-name: Build Robrun
+name: Build NyxoriaSpoofer
 
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
-
-permissions:
-  contents: read
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2022
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Compile
+      - name: Setup MSVC x64
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Show toolchain
         shell: cmd
         run: |
-          call robrun\build.bat
+          where cl.exe
+          where rc.exe
+          where link.exe
 
-      - name: Upload DLL
+      - name: Run build script
+        shell: cmd
+        run: call build.bat
+
+      - name: Check artifacts
+        shell: cmd
+        run: |
+          if not exist "build\NyxoriaSpoofer.exe" exit /b 1
+          if not exist "build\VerifyIdentity.exe" exit /b 1
+          if not exist "build\StorFilter.sys" exit /b 1
+          echo [+] Build OK
+
+      - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: robrun
-          path: builds/robrun.dll
-          if-no-files-found: error
+          name: NyxoriaSpoofer-build
+          path: |
+            build/NyxoriaSpoofer.exe
+            build/VerifyIdentity.exe
+            build/StorFilter.sys
