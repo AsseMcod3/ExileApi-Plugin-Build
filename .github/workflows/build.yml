@@ -23,8 +23,35 @@ jobs:
           --no-progress -y
 
       - name: Install WDK
-        shell: pwsh
-        run: winget install --id Microsoft.WindowsWDK.10.0.22621 --silent --accept-package-agreements --accept-source-agreements
+        shell: powershell
+        run: |
+          $wdkUrl = "https://go.microsoft.com/fwlink/?linkid=2272234"
+          $wdkInstaller = "$env:TEMP\wdksetup.exe"
+          Invoke-WebRequest -Uri $wdkUrl -OutFile $wdkInstaller -UseBasicParsing
+          $process = Start-Process -FilePath $wdkInstaller -ArgumentList "/quiet", "/norestart", "/features", "+" -Wait -PassThru -NoNewWindow
+          if ($process.ExitCode -ne 0 -and $process.ExitCode -ne 3010) {
+            Write-Host "WDK installer returned exit code $($process.ExitCode)"
+            exit 1
+          }
+
+      - name: Verify WDK headers
+        shell: powershell
+        run: |
+          $kmPath = "C:\Program Files (x86)\Windows Kits\10\Include"
+          $found = $false
+          if (Test-Path $kmPath) {
+            Get-ChildItem $kmPath | ForEach-Object {
+              $ntddk = Join-Path $_.FullName "km\ntddk.h"
+              if (Test-Path $ntddk) {
+                Write-Host "Found: $ntddk"
+                $found = $true
+              }
+            }
+          }
+          if (-not $found) {
+            Write-Host "::error::WDK headers not found after installation"
+            exit 1
+          }
 
       - name: Setup MSVC x64
         uses: ilammy/msvc-dev-cmd@v1
