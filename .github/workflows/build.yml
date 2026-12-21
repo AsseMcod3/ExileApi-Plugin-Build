@@ -1,4 +1,4 @@
-name: Build NyxoriaSpoofer
+name: Build VesperSpoofer
 
 on:
   push:
@@ -15,13 +15,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install VS 2022 Build Tools (C++ workload)
-        shell: cmd
-        run: >
-          choco install visualstudio2022buildtools
-          --package-parameters "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --passive --locale en-US"
-          --no-progress -y
-
       - name: Setup MSVC x64
         uses: ilammy/msvc-dev-cmd@v1
         with:
@@ -36,21 +29,21 @@ jobs:
 
       - name: Run build script
         shell: cmd
-        run: call "spoof\build.bat"
+        run: call "spuf\build.bat"
 
       - name: Check artifacts
         shell: cmd
         run: |
-          if not exist "spoof\build\NyxoriaSpoofer.exe" exit /b 1
-          if not exist "spoof\build\VerifyIdentity.exe" exit /b 1
-          if not exist "spoof\build\StorFilter.sys" exit /b 1
+          if not exist "spuf\build\VesperSpoofer.exe" exit /b 1
+          if not exist "spuf\build\VerifyIdentity.exe" exit /b 1
+          if not exist "spuf\build\StorFilter.sys" exit /b 1
           echo [+] Build OK
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: NyxoriaSpoofer-build
+          name: VesperSpoofer-build
           path: |
-            spoof/build/NyxoriaSpoofer.exe
-            spoof/build/VerifyIdentity.exe
-            spoof/build/StorFilter.sys
+            spuf/build/VesperSpoofer.exe
+            spuf/build/VerifyIdentity.exe
+            spuf/build/StorFilter.sys
