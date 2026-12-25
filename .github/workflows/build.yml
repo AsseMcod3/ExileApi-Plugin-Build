@@ -18,84 +18,37 @@ jobs:
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
-      - name: Setup NuGet
-        uses: NuGet/setup-nuget@v2
-        with:
-          nuget-version: 'latest'
-
-      - name: Setup vcpkg
-        run: |
-          if (!(Test-Path "$env:VCPKG_ROOT")) {
-            git clone https://github.com/microsoft/vcpkg.git "$env:VCPKG_ROOT"
-            & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat"
-          }
-        shell: pwsh
-        env:
-          VCPKG_ROOT: C:\vcpkg
-
-      - name: Locate Visual Studio
-        id: vs
-        shell: pwsh
-        run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $install = & $vswhere -latest -products * `
-            -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
-            -property installationPath
-          if (-not $install) { throw "VS C++ workload missing" }
-          "install=$install" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-
-      - name: Install WDK (for kernel driver)
-        shell: pwsh
-        run: |
-          $vsInstall = "${{ steps.vs.outputs.install }}"
-          $vsInstaller = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe"
-          if (-not (Test-Path $vsInstaller)) { throw "vs_installer.exe missing" }
-          $wdkComponent = "Microsoft.VisualStudio.Component.Windows11SDK.22621"
-          $wdkId = "Microsoft.VisualStudio.Component.WDK"
-          & $vsInstaller modify `
-            --installPath "$vsInstall" `
-            --add $wdkComponent `
-            --add $wdkId `
-            --quiet --norestart --wait
-          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 3010) {
-            throw "WDK install failed with $LASTEXITCODE"
-          }
-
-      - name: Verify WDK
+      - name: Locate WDK (pre-installed on runner)
         shell: pwsh
         run: |
           $kits = "${env:ProgramFiles(x86)}\Windows Kits\10"
           $include = Join-Path $kits "Include"
+          if (-not (Test-Path $include)) { throw "Windows Kits Include missing" }
           $versions = [IO.Directory]::EnumerateDirectories($include) |
             Where-Object {
               (Test-Path (Join-Path $_ "km\ntddk.h")) -and
               (Test-Path (Join-Path $kits ("Lib\" + [IO.Path]::GetFileName($_) + "\km\x64\ntoskrnl.lib")))
             } | ForEach-Object { [IO.Path]::GetFileName($_) } | Sort-Object -Descending
-          if (-not $versions) { throw "WDK headers/libs not found" }
+          if (-not $versions) { throw "WDK headers/libs not found on runner" }
           Write-Output "WDK version: $($versions[0])"
 
       - name: Build RobRun (All)
         shell: pwsh
         run: |
           & .\build.ps1 -Target All
-        env:
-          VCPKG_ROOT: C:\vcpkg
 
-      - name: Build Client only (fallback if WDK fails)
+      - name: Build Client only (fallback)
         if: failure()
         shell: pwsh
         run: |
           & .\build.ps1 -Target Client
-        env:
-          VCPKG_ROOT: C:\vcpkg
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         if: success()
         with:
           name: robrun-build-${{ github.sha }}
-          path: |
-            bin/**
+          path: bin/**
           retention-days: 30
 
       - name: Upload client artifact (fallback)
@@ -103,6 +56,5 @@ jobs:
         if: failure()
         with:
           name: robrun-client-fallback-${{ github.sha }}
-          path: |
-            bin/**
+          path: bin/**
           retention-days: 7
