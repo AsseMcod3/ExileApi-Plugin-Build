@@ -1,5 +1,0 @@
-#include <windows.h>
-
-1 RT_MANIFEST "app.manifest"
-101 RCDATA "../tools/NyxCleaner.ps1"
-102 RCDATA "../vmx86.sys"
