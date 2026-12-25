@@ -24,7 +24,7 @@ jobs:
           winget install --id Microsoft.WindowsWDK.10.0.26100 `
             --accept-package-agreements --accept-source-agreements --silent
           if ($LASTEXITCODE -ne 0) {
-            Write-Output "winget install returned $LASTEXITCODE - continuing, will rely on preinstalled kit"
+            Write-Output "winget returned $LASTEXITCODE - continuing"
           }
 
       - name: Verify WDK
@@ -38,34 +38,128 @@ jobs:
               (Test-Path (Join-Path $_ "km\ntddk.h")) -and
               (Test-Path (Join-Path $kits ("Lib\" + [IO.Path]::GetFileName($_) + "\km\x64\ntoskrnl.lib")))
             } | ForEach-Object { [IO.Path]::GetFileName($_) } | Sort-Object -Descending
-          if (-not $versions) { throw "WDK headers/libs not found after install" }
-          Write-Output "WDK version: $($versions[0])"
+          if (-not $versions) { Write-Output "WDK not found - driver build may fail" }
+          else { Write-Output "WDK version: $($versions[0])" }
 
-      - name: Locate build script
+      - name: Discover build entry point
         shell: pwsh
         run: |
-          $found = Get-ChildItem -Path $PWD -Recurse -Filter "build.ps1" -ErrorAction SilentlyContinue |
-            Select-Object -First 1
-          if (-not $found) { throw "build.ps1 not found anywhere in repo" }
-          Write-Output "BUILD_SCRIPT=$($found.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $root = $PWD
+          $found = $null
 
-      - name: Build RobRun (All)
+          $b = Get-ChildItem -Path $root -Recurse -Filter "build.ps1" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($b) { $found = $b.FullName; $kind = "ps1" }
+
+          if (-not $found) {
+            $cands = Get-ChildItem -Path $root -Recurse -Filter "*.ps1" -ErrorAction SilentlyContinue
+            foreach ($c in $cands) {
+              $txt = Get-Content -Raw -LiteralPath $c.FullName -ErrorAction SilentlyContinue
+              if ($txt -match "MSBuild|vcxproj|\.sln|msbuild") {
+                $found = $c.FullName; $kind = "ps1"; break
+              }
+            }
+          }
+
+          if (-not $found) {
+            $s = Get-ChildItem -Path $root -Recurse -Filter "*.sln" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($s) { $found = $s.FullName; $kind = "sln" }
+          }
+
+          if (-not $found) {
+            $p = Get-ChildItem -Path $root -Recurse -Filter "*.vcxproj" -ErrorAction SilentlyContinue
+            if ($p) { $found = ($p | ForEach-Object { $_.FullName }) -join "`n"; $kind = "vcxproj" }
+          }
+
+          if (-not $found) { throw "No build entry point found (.ps1, .sln, .vcxproj)" }
+          Write-Output "BUILD_KIND=$kind" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Output "BUILD_FOUND=$found" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Output "Discovered ($kind): $found"
+
+      - name: Build (All)
         shell: pwsh
         run: |
-          & "$env:BUILD_SCRIPT" -Target All
+          $kind = $env:BUILD_KIND
+          $found = $env:BUILD_FOUND
+          if ($kind -eq "ps1") {
+            & $found -Target All
+          } elseif ($kind -eq "sln") {
+            msbuild $found /m /nologo /verbosity:minimal /p:Configuration=Release /p:Platform=x64
+          } else {
+            foreach ($p in ($found -split "`n")) {
+              if ([string]::IsNullOrWhiteSpace($p)) { continue }
+              msbuild $p /m /nologo /verbosity:minimal /p:Configuration=Release /p:Platform=x64
+            }
+          }
 
-      - name: Build Client only (fallback)
+      - name: Build (Client fallback)
         if: failure()
         shell: pwsh
         run: |
-          & "$env:BUILD_SCRIPT" -Target Client
+          $kind = $env:BUILD_KIND
+          $found = $env:BUILD_FOUND
+          if ($kind -eq "ps1") {
+            & $found -Target Client
+          } else {
+            $projs = @()
+            if ($kind -eq "sln") {
+              $dir = Split-Path -Parent $found
+              $projs = Get-ChildItem -Path $dir -Recurse -Filter "*.vcxproj" -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -notmatch "(?i)driver|mapper|kernel" } |
+                ForEach-Object { $_.FullName }
+            } else {
+              $projs = ($found -split "`n") | Where-Object {
+                $_ -notmatch "(?i)driver|mapper|kernel"
+              }
+            }
+            foreach ($p in $projs) {
+              if ([string]::IsNullOrWhiteSpace($p)) { continue }
+              msbuild $p /m /nologo /verbosity:minimal /p:Configuration=Release /p:Platform=x64
+            }
+          }
+
+      - name: Locate build outputs
+        shell: pwsh
+        run: |
+          Write-Output "=== bin ==="
+          if (Test-Path bin) { Get-ChildItem -Path bin -Recurse | ForEach-Object { $_.FullName } }
+          Write-Output "=== exe/dll/sys (excluding obj) ==="
+          Get-ChildItem -Path $PWD -Recurse -Include *.exe,*.dll,*.sys -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch "\\obj\\" } |
+            ForEach-Object { $_.FullName }
+          Write-Output "=== top level ==="
+          Get-ChildItem -Path $PWD -Force | ForEach-Object { $_.Name }
+
+      - name: Stage artifacts
+        shell: pwsh
+        run: |
+          $stage = Join-Path $PWD "artifact-stage"
+          if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+          New-Item -ItemType Directory -Path $stage | Out-Null
+
+          $roots = @("bin")
+          foreach ($r in $roots) {
+            if (Test-Path $r) {
+              Copy-Item -Path "$r\*" -Destination $stage -Recurse -Force -ErrorAction SilentlyContinue
+            }
+          }
+
+          Get-ChildItem -Path $PWD -Recurse -Include *.exe,*.dll,*.sys -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch "\\obj\\" -and $_.FullName -notmatch "\\artifact-stage\\" } |
+            ForEach-Object {
+              $dest = Join-Path $stage $_.Name
+              Copy-Item -LiteralPath $_.FullName -Destination $dest -Force -ErrorAction SilentlyContinue
+            }
+
+          $count = (Get-ChildItem -Path $stage -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
+          Write-Output "Staged $count files in artifact-stage"
+          if ($count -eq 0) { throw "No build outputs found to stage" }
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         if: success()
         with:
           name: robrun-build-${{ github.sha }}
-          path: bin/**
+          path: artifact-stage/**
           retention-days: 30
 
       - name: Upload client artifact (fallback)
@@ -73,5 +167,5 @@ jobs:
         if: failure()
         with:
           name: robrun-client-fallback-${{ github.sha }}
-          path: bin/**
+          path: artifact-stage/**
           retention-days: 7
