@@ -100,9 +100,9 @@
 #define RR_OFF_INTERACT_POS_Z            0x18u  /* Models.Models.InteractPosition.InteractPositionModel.<Z>k__BackingField */
 #define RR_OFF_LOOK_MODEL                0x70u  /* Models.Models.BattleCharacter.BattleCharacterModel.<LookDirection>k__BackingField */
 #define RR_OFF_CHAR_SKELETON             0x138u  /* Models.Models.BattleCharacter.BattleCharacterModel.<SkeletonModel>k__BackingField */
-#define RR_OFF_CHAR_INVEH                0x1C8u  /* Models.Models.BattleCharacter.BattleCharacterModel.<InVehicleModel>k__BackingField */
-#define RR_OFF_CHAR_STATE                0x1E0u  /* Models.Models.BattleCharacter.BattleCharacterModel.<StateModel>k__BackingField */
-#define RR_OFF_CHAR_KNOCKOUT             0x298u  /* Models.Models.BattleCharacter.BattleCharacterModel.<KnockoutModel>k__BackingField */
+#define RR_OFF_CHAR_INVEH                0x1D0u  /* Models.Models.BattleCharacter.BattleCharacterModel.<InVehicleModel>k__BackingField */
+#define RR_OFF_CHAR_STATE                0x1E8u  /* Models.Models.BattleCharacter.BattleCharacterModel.<StateModel>k__BackingField */
+#define RR_OFF_CHAR_KNOCKOUT             0x2A0u  /* Models.Models.BattleCharacter.BattleCharacterModel.<KnockoutModel>k__BackingField */
 #define RR_OFF_COMMON_ITEM_IN_HANDS      0xB8u  /* Models.Data.BattleCharacterCommonData.<ItemInHands>k__BackingField */
 #define RR_OFF_INVEH_ID                  0x10u  /* Models.Models.InVehicle.InVehicleModel._entityId */
 #define RR_OFF_INVEH_TYPE                0x20u  /* Models.Models.InVehicle.InVehicleModel._vehicleType */

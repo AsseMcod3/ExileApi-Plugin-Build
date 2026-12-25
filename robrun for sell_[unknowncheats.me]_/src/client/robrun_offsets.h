@@ -43,8 +43,8 @@
 #define RR_OFF_PUBLIC_ARMOR              0x38u  /* Models.Data.BattleCharacterPublicData.<HasArmor>k__BackingField */
 #define RR_OFF_CHAR_WEAPON               0x150u  /* Models.Models.BattleCharacter.BattleCharacterModel.<Weapon>k__BackingField */
 #define RR_OFF_CHAR_CROUCH               0x160u  /* Models.Models.BattleCharacter.BattleCharacterModel.<CrouchModel>k__BackingField */
-#define RR_OFF_CHAR_STANCE               0x1F0u  /* Models.Models.BattleCharacter.BattleCharacterModel.<BattleStanceModel>k__BackingField */
-#define RR_OFF_CHAR_PBM                  0x258u  /* Models.Models.BattleCharacter.BattleCharacterModel.<PlayerBattleModel>k__BackingField */
+#define RR_OFF_CHAR_STANCE               0x1F8u  /* Models.Models.BattleCharacter.BattleCharacterModel.<BattleStanceModel>k__BackingField */
+#define RR_OFF_CHAR_PBM                  0x260u  /* Models.Models.BattleCharacter.BattleCharacterModel.<PlayerBattleModel>k__BackingField */
 #define RR_OFF_WEAPON_ITEM               0x10u  /* Models.Models.WeaponModel.WeaponModel._itemInHands */
 #define RR_OFF_CROUCH_BOOL               0x10u  /* Models.Models.Crouch.CrouchModel._isCrouching */
 #define RR_OFF_STANCE_REF                0x18u  /* Models.Models.BattleStance.BattleStanceModel._battleStance */
