@@ -1,0 +1,23 @@
+@echo off
+setlocal
+where cl >nul 2>nul
+if errorlevel 1 (
+  echo Run from Developer Command Prompt x64
+  exit /b 1
+)
+
+echo === Building client ===
+cl /nologo /std:c++20 /O2 /EHsc robrun_min.cpp rr_mem.c rr_unity.c /link user32.lib gdi32.lib /out:robrun_min.exe
+if errorlevel 1 exit /b 1
+
+echo === Building driver ===
+cl /nologo /GS- /Gm- /Zp8 /Gy /W3 /D_AMD64_ /DAMD64 /D_WIN64 /DWIN32 /DWIN32_LEAN_AND_MEAN /DNTDDI_VERSION=0x0A00000B /D_MSC_VER=1900 /c smx_drv.c
+if errorlevel 1 exit /b 1
+link /nologo /DRIVER /ENTRY:DriverEntry /SUBSYSTEM:NATIVE /OUT:RobRunDriver.sys smx_drv.obj ntoskrnl.lib hal.lib /DRIVER:WDM
+if errorlevel 1 exit /b 1
+
+echo.
+echo BUILD_OK
+echo.
+echo Client:  robrun_min.exe
+echo Driver:  RobRunDriver.sys  (place beside kernel_mapper.exe)
