@@ -481,16 +481,25 @@ int game_network_status(RR_NETWORK_STATUS* out){
 static uint64_t entry_component(uint64_t object) {
     uint64_t array = rr_u64(object + 0x20);
     int count = rr_i32(object + 0x30);
-    if (!PL(array) || count < 1 || count > 256) return 0;
+    FILE* f = fopen("robrun_debug.log", "a");
+    if (f) fprintf(f, "entry_component: obj=0x%llX arr=0x%llX cnt=%d\n",
+                  (unsigned long long)object, (unsigned long long)array, count);
+    if (!PL(array) || count < 1 || count > 256) { if (f) fclose(f); return 0; }
     for (int i = 0; i < count; ++i) {
         uint64_t native = rr_u64(array + (uint64_t)i * 0x10 + 8);
         if (!PL(native)) continue;
         uint64_t handle = rr_u64(native + 0x18) & ~7ULL;
         uint64_t managed = PL(handle) ? rr_u64(handle) : 0;
-        if (u_is(managed, "UnityEntry")) return managed;
+        if (f) fprintf(f, "  [%d] nat=0x%llX hnd=0x%llX mng=0x%llX is=%d\n",
+                      i, (unsigned long long)native, (unsigned long long)handle,
+                      (unsigned long long)managed, u_is(managed, "UnityEntry"));
+        if (u_is(managed, "UnityEntry")) { if (f) fclose(f); return managed; }
         managed = rr_u64(native + 0x28);
-        if (u_is(managed, "UnityEntry")) return managed;
+        if (f) fprintf(f, "  [%d] mng2=0x%llX is=%d\n",
+                      i, (unsigned long long)managed, u_is(managed, "UnityEntry"));
+        if (u_is(managed, "UnityEntry")) { if (f) fclose(f); return managed; }
     }
+    if (f) fclose(f);
     return 0;
 }
 
