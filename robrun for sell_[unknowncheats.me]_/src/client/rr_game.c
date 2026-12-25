@@ -530,25 +530,47 @@ static int entry_from_managed(uint64_t entry,ENTRY_ROOTS* roots){
 static int entry_roots(ENTRY_ROOTS* roots) {
     uint64_t module = 0; uint32_t size = 0;
     memset(roots, 0, sizeof(*roots));
-    if(g_entry_pid==g_rr_pid&&entry_from_managed(g_entry_object,roots))return 1;
-    if(g_entry_pid==g_rr_pid&&u_is(g_entry_object,"UnityEntry")&&GetTickCount()-g_entry_scan_at<5000)return 0;
+    
+    FILE* f = fopen("robrun_debug.log", "a");
+    if (f) fprintf(f, "=== entry_roots ===\n");
+    
+    if(g_entry_pid==g_rr_pid&&entry_from_managed(g_entry_object,roots)) {
+        if (f) { fprintf(f, "cached entry OK\n"); fclose(f); }
+        return 1;
+    }
     g_entry_scan_at=GetTickCount();
-    if (!rr_module("UnityPlayer.dll", &module, &size) ||
-        size < RR_UNITY_GOM_RVA + 8) return 0;
+    
+    if (!rr_module("UnityPlayer.dll", &module, &size) || size < RR_UNITY_GOM_RVA + 8) {
+        if (f) { fprintf(f, "rr_module FAILED: module=0x%llX size=0x%X\n", 
+                        (unsigned long long)module, size); fclose(f); }
+        return 0;
+    }
+    if (f) fprintf(f, "module=0x%llX size=0x%X\n", (unsigned long long)module, size);
+    
     uint64_t gom = rr_u64(module + RR_UNITY_GOM_RVA);
-    if (!PL(gom)) return 0;
+    if (f) fprintf(f, "gom=0x%llX (rva=0x%X)\n", (unsigned long long)gom, RR_UNITY_GOM_RVA);
+    if (!PL(gom)) { if (f) { fprintf(f, "gom invalid\n"); fclose(f); } return 0; }
+    
     const unsigned lists[] = { 0x18, 0x28, 0x08 };
     for (unsigned l = 0; l < sizeof(lists)/sizeof(lists[0]); ++l) {
         uint64_t node = rr_u64(gom + lists[l]);
         uint64_t end = rr_u64(gom + lists[l] - 8);
+        if (f) fprintf(f, "list 0x%X node=0x%llX end=0x%llX\n", lists[l], 
+                      (unsigned long long)node, (unsigned long long)end);
         for (int n = 0; PL(node) && node != end && n < 4096; ++n) {
             uint64_t object = rr_u64(node + 0x10);
             char name[64];
             if (PL(object) && ascii_at(rr_u64(object + 0x50), name, sizeof(name)) &&
                 !strcmp(name, "UnityEntry")) {
+                if (f) fprintf(f, "found UnityEntry object=0x%llX\n", (unsigned long long)object);
                 uint64_t entry = entry_component(object);
+                if (f) fprintf(f, "entry=0x%llX is(UnityEntry)=%d\n", 
+                              (unsigned long long)entry, u_is(entry, "UnityEntry"));
                 if(u_is(entry,"UnityEntry")){g_entry_object=entry;g_entry_pid=g_rr_pid;}
                 if(entry_from_managed(entry,roots)){
+                    if (f) { fprintf(f, "SUCCESS world=0x%llX battle=0x%llX\n",
+                                    (unsigned long long)roots->world,
+                                    (unsigned long long)roots->battle); fclose(f); }
                     g_entry_object=entry;g_entry_pid=g_rr_pid;return 1;
                 }
             }
@@ -557,6 +579,7 @@ static int entry_roots(ENTRY_ROOTS* roots) {
             node = next;
         }
     }
+    if (f) { fprintf(f, "FAILED\n"); fclose(f); }
     return 0;
 }
 
