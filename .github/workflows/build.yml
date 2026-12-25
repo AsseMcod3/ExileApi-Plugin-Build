@@ -41,30 +41,24 @@ jobs:
           if (-not $versions) { throw "WDK headers/libs not found after install" }
           Write-Output "WDK version: $($versions[0])"
 
+      - name: Locate build script
+        shell: pwsh
+        run: |
+          $found = Get-ChildItem -Path $PWD -Recurse -Filter "build.ps1" -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+          if (-not $found) { throw "build.ps1 not found anywhere in repo" }
+          Write-Output "BUILD_SCRIPT=$($found.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
       - name: Build RobRun (All)
         shell: pwsh
         run: |
-          $script = Join-Path $PWD "build.ps1"
-          if (-not (Test-Path -LiteralPath $script)) {
-            $script = Join-Path $PWD "scripts\build.ps1"
-          }
-          if (-not (Test-Path -LiteralPath $script)) {
-            throw "build.ps1 not found in repo root or scripts/"
-          }
-          & $script -Target All
+          & "$env:BUILD_SCRIPT" -Target All
 
       - name: Build Client only (fallback)
         if: failure()
         shell: pwsh
         run: |
-          $script = Join-Path $PWD "build.ps1"
-          if (-not (Test-Path -LiteralPath $script)) {
-            $script = Join-Path $PWD "scripts\build.ps1"
-          }
-          if (-not (Test-Path -LiteralPath $script)) {
-            throw "build.ps1 not found in repo root or scripts/"
-          }
-          & $script -Target Client
+          & "$env:BUILD_SCRIPT" -Target Client
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
