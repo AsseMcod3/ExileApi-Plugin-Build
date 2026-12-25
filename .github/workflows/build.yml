@@ -18,7 +18,16 @@ jobs:
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
-      - name: Locate WDK (pre-installed on runner)
+      - name: Install WDK (winget)
+        shell: pwsh
+        run: |
+          winget install --id Microsoft.WindowsWDK.10.0.26100 `
+            --accept-package-agreements --accept-source-agreements --silent
+          if ($LASTEXITCODE -ne 0) {
+            Write-Output "winget install returned $LASTEXITCODE - continuing, will rely on preinstalled kit"
+          }
+
+      - name: Verify WDK
         shell: pwsh
         run: |
           $kits = "${env:ProgramFiles(x86)}\Windows Kits\10"
@@ -29,19 +38,33 @@ jobs:
               (Test-Path (Join-Path $_ "km\ntddk.h")) -and
               (Test-Path (Join-Path $kits ("Lib\" + [IO.Path]::GetFileName($_) + "\km\x64\ntoskrnl.lib")))
             } | ForEach-Object { [IO.Path]::GetFileName($_) } | Sort-Object -Descending
-          if (-not $versions) { throw "WDK headers/libs not found on runner" }
+          if (-not $versions) { throw "WDK headers/libs not found after install" }
           Write-Output "WDK version: $($versions[0])"
 
       - name: Build RobRun (All)
         shell: pwsh
         run: |
-          & .\build.ps1 -Target All
+          $script = Join-Path $PWD "build.ps1"
+          if (-not (Test-Path -LiteralPath $script)) {
+            $script = Join-Path $PWD "scripts\build.ps1"
+          }
+          if (-not (Test-Path -LiteralPath $script)) {
+            throw "build.ps1 not found in repo root or scripts/"
+          }
+          & $script -Target All
 
       - name: Build Client only (fallback)
         if: failure()
         shell: pwsh
         run: |
-          & .\build.ps1 -Target Client
+          $script = Join-Path $PWD "build.ps1"
+          if (-not (Test-Path -LiteralPath $script)) {
+            $script = Join-Path $PWD "scripts\build.ps1"
+          }
+          if (-not (Test-Path -LiteralPath $script)) {
+            throw "build.ps1 not found in repo root or scripts/"
+          }
+          & $script -Target Client
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
